@@ -8,15 +8,17 @@ import { treeData } from '../data'
 
 const data = ref(treeData)
 
-const { items, dragProps, ghostStyle } = useSpliceTree(data, {
+const ret = useSpliceTree(data, {
   plugins: [dnd],
   configuration: { dnd: { autoUpdateParent: true, autoExpandOnDrop: true } },
 })
+const { items, dragProps, ghostStyle } = ret
+const containerProps = (ret as any).containerProps
 </script>
 
 <template>
   <div class="w-full flex flex-col gap-2">
-    <div class="relative flex flex-col items-stretch max-h-80 overflow-auto border w-full rounded p-1">
+    <div class="relative flex flex-col items-stretch max-h-80 overflow-auto border w-full rounded p-1" v-bind="containerProps()">
       <div v-bind="ghostStyle()" class="z-50" />
       <div
         v-for="item in items" :key="item.id"

@@ -1,5 +1,19 @@
 # @splicetree/plugin-dnd
 
+## 3.0.0
+
+### Major Changes
+
+- 拖拽插件（dnd）交互与事件重构：
+  - 支持在容器“外部顶部/外部底部”释放也触发移动：新增 containerProps，用于绑定到列表容器；顶部释放移动到顶级 index=0、底部释放移动到顶级末尾
+  - 将 move 事件负载重构为：{ index, parent, oldIndex, oldParent, node, event }，便于直接按索引/父节点进行写回与业务处理（破坏性变更）
+  - 在 dragend 增加回退逻辑：容器外释放也会执行移动并清理状态；ghost 先隐藏再移动，降低延迟感知
+  - 支持“上部分包含上外部、下部分包含下外部”：节点 dragleave 根据指针越界方向归并为 BEFORE/AFTER，一致化落点判定
+
+  迁移指南：
+  - 监听 move 事件的代码需改用新的负载字段；例如在 autoUpdateParent=false 时按 { node, parent, index } 执行 moveNode 写回
+  - 若需要顶级外部释放行为，请在顶级列表容器上绑定 containerProps()
+
 ## 2.0.0
 
 ### Minor Changes

@@ -89,7 +89,7 @@ const treeData = ref<SpliceTreeData[]>([
   { id: 'cantaloupe-honey', title: 'Honey Cantaloupe', parent: 'cantaloupe' },
 ])
 
-const { items, dragProps, onClick, search: searchTree, ghostStyle } = useSpliceTree(treeData, {
+const { items, dragProps, onClick, search: searchTree, ghostStyle, events } = useSpliceTree(treeData, {
   plugins: [dnd, pointer, keyboard, selectable, checkable, search],
   configuration: {
     autoExpandParent: true,
@@ -114,6 +114,9 @@ const { items, dragProps, onClick, search: searchTree, ghostStyle } = useSpliceT
         String(node.original.title ?? '').toLowerCase().includes(kw.toLowerCase()),
     },
   },
+})
+events.on('move', (e) => {
+  console.log('move', e)
 })
 
 const keyboardRoot = ref<HTMLElement | null>(null)
