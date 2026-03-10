@@ -1,4 +1,4 @@
-import type { SpliceTreePlugin, SpliceTreePluginContext } from '@splicetree/core'
+import type { SpliceTreeNode, SpliceTreePlugin, SpliceTreePluginContext } from '@splicetree/core'
 import type { DndNode, DndOptions, DragBehavior } from './types'
 import { computePosition } from './position'
 import { DropPosition } from './types'
@@ -9,14 +9,14 @@ declare module '@splicetree/core' {
     dnd?: DndOptions
   }
   interface SpliceTreeEventPayloadMap {
-    /**
-     * 节点移动事件负载
-     * @property id 源节点 id
-     * @property parentId 新父级节点 id（INSIDE/BEFORE/AFTER 场景下可能不同）
-     * @property position 落点位置（BEFORE/INSIDE/AFTER）
-     * @property beforeId 插入到谁之前（AFTER/BEFORE 场景下提供）
-     */
-    move: { id: string, parentId?: string, position: DropPosition, beforeId?: string }
+    move: {
+      index: number
+      parent: SpliceTreeNode<any> | undefined
+      oldIndex: number
+      oldParent: SpliceTreeNode<any> | undefined
+      node: SpliceTreeNode<any>
+      event?: DragEvent | MouseEvent
+    }
   }
 
   interface SpliceTreeInstance {
@@ -26,7 +26,7 @@ declare module '@splicetree/core' {
      * @param targetId 目标节点 id
      * @param position 落点位置（前/内/后）
      */
-    drop: (srcId: string, targetId: string, position: DropPosition) => void
+    drop: (srcId: string, targetId: string, position: DropPosition, e?: DragEvent | MouseEvent) => void
     /** 当前拖拽源节点 id */
     draggingId?: string
     /** 目标节点的悬停位置映射 */
@@ -36,9 +36,9 @@ declare module '@splicetree/core' {
     /** DOM 事件：悬停计算并更新位置 */
     onDragOver: (id: string, el: HTMLElement, e: DragEvent | MouseEvent) => void
     /** DOM 事件：离开目标，清理悬停状态 */
-    onDragLeave: (id: string) => void
+    onDragLeave: (id: string, e?: DragEvent) => void
     /** DOM 事件：在目标上释放后执行移动 */
-    onDrop: (targetId: string) => void
+    onDrop: (targetId: string, e?: DragEvent | MouseEvent) => void
     /** 可直接 v-bind 到节点的拖拽属性集合（逐节点） */
     dragProps: (id: string, behavior?: DragBehavior) => {
       /** 是否可拖拽 */
@@ -58,6 +58,10 @@ declare module '@splicetree/core' {
     }
     /** 统一占位样式绑定对象 */
     ghostStyle: (opts?: { padding?: boolean, margin?: boolean }) => Record<string, any>
+    containerProps: (parentId?: string) => {
+      onDragover: (e: DragEvent) => void
+      onDrop: (e: DragEvent) => void
+    }
   }
 
   /**
@@ -103,6 +107,39 @@ export const dnd: SpliceTreePlugin = {
     let ghostMarginLeft = 0
     let ghostMarginRight = 0
     const behaviors = new Map<string, DragBehavior>()
+    let containerHoverParentId: string | undefined
+    let containerHoverPos: DropPosition | undefined
+    let lastHoverTargetId: string | undefined
+    const refresh = () => ctx.events.emit({ name: 'visibility', keys: ctx.tree.expandedKeys() })
+    const setGhostByEl = (el: HTMLElement, pos: DropPosition) => {
+      ghostTop = el.offsetTop
+      ghostHeight = el.offsetHeight
+      ghostPos = pos
+      const parent = el.parentElement
+      if (parent) {
+        const styles = getComputedStyle(parent)
+        ghostInsetLeft = Number.parseFloat(styles.paddingLeft || '0')
+        ghostInsetRight = Number.parseFloat(styles.paddingRight || '0')
+        ghostMarginLeft = Number.parseFloat(styles.marginLeft || '0')
+        ghostMarginRight = Number.parseFloat(styles.marginRight || '0')
+      } else {
+        ghostInsetLeft = 0
+        ghostInsetRight = 0
+        ghostMarginLeft = 0
+        ghostMarginRight = 0
+      }
+    }
+    const topLevelItems = () => ctx.tree.items().filter(n => !n.getParent())
+    const siblingsOf = (parentId?: string) => parentId ? ctx.tree.getNode(parentId)!.getChildren() : topLevelItems()
+    const computeOldIndexForNode = (node: SpliceTreeNode<any>) => {
+      const p = node.getParent()
+      if (p) {
+        const list = p.getChildren()
+        return list.findIndex(n => n.id === node.id)
+      }
+      const list = topLevelItems()
+      return list.findIndex(n => n.id === node.id)
+    }
 
     const isDisabledById = (_id: string | undefined): boolean => !!readonly
 
@@ -137,7 +174,7 @@ export const dnd: SpliceTreePlugin = {
         return
       }
       draggingId = id
-      ctx.events.emit({ name: 'visibility', keys: ctx.tree.expandedKeys() })
+      refresh()
     }
 
     /**
@@ -228,9 +265,8 @@ export const dnd: SpliceTreePlugin = {
       }
 
       hoverPositions.set(id, pos)
-      ghostTop = el.offsetTop
-      ghostHeight = el.offsetHeight
-      ghostPos = pos
+      setGhostByEl(el, pos)
+      lastHoverTargetId = id
       const parent = el.parentElement
       if (parent) {
         const styles = getComputedStyle(parent)
@@ -244,16 +280,40 @@ export const dnd: SpliceTreePlugin = {
         ghostMarginLeft = 0
         ghostMarginRight = 0
       }
-      ctx.events.emit({ name: 'visibility', keys: ctx.tree.expandedKeys() })
+      refresh()
     }
 
     /**
      * 离开目标：清理该目标的悬停位置并刷新视图
      * @param id 目标节点 id
      */
-    const onDragLeave = (id: string) => {
-      hoverPositions.delete(id)
-      ctx.events.emit({ name: 'visibility', keys: ctx.tree.expandedKeys() })
+    const onDragLeave = (id: string, e?: DragEvent) => {
+      if (!draggingId) {
+        return
+      }
+      const el = (e?.currentTarget ?? document.querySelector(`[data-id="${id}"]`)) as HTMLElement | null
+      if (!el) {
+        // 无法定位元素时，保留最后一次悬停位置，避免外部释放丢失落点
+        ctx.events.emit({ name: 'visibility', keys: ctx.tree.expandedKeys() })
+        return
+      }
+      const rect = el.getBoundingClientRect()
+      const cy = e?.clientY
+      if (typeof cy === 'number') {
+        if (cy < rect.top) {
+          // 上外部：归并为 BEFORE
+          hoverPositions.set(id, DropPosition.BEFORE)
+          setGhostByEl(el, DropPosition.BEFORE)
+        } else if (cy > rect.bottom) {
+          // 下外部：归并为 AFTER
+          hoverPositions.set(id, DropPosition.AFTER)
+          setGhostByEl(el, DropPosition.AFTER)
+        } else {
+          // 水平离开或无法判断：保留原有位置，不删除
+        }
+      }
+      lastHoverTargetId = id
+      refresh()
     }
 
     /**
@@ -264,7 +324,7 @@ export const dnd: SpliceTreePlugin = {
      * @param targetId 目标节点 id
      * @param position 落点位置
      */
-    const drop = (srcId: string, targetId: string, position: DropPosition) => {
+    const drop = (srcId: string, targetId: string, position: DropPosition, e?: DragEvent | MouseEvent) => {
       const src = ctx.tree.getNode(srcId)
       const target = ctx.tree.getNode(targetId)
       if (!src || !target) {
@@ -292,6 +352,9 @@ export const dnd: SpliceTreePlugin = {
         return
       }
 
+      const oldParent = src.getParent()
+      const oldIndex = computeOldIndexForNode(src)
+
       if (position === DropPosition.INSIDE) {
         if (autoUpdateParent) {
           ctx.tree.moveNode(srcId, targetId)
@@ -299,9 +362,13 @@ export const dnd: SpliceTreePlugin = {
           if (autoExpandOnDrop) {
             ctx.tree.expand(targetId)
           }
-          ctx.events.emit({ name: 'visibility', keys: ctx.tree.expandedKeys() })
+          refresh()
         }
-        ctx.events.emit({ name: 'move', id: srcId, parentId: targetId, position })
+        const newParent = ctx.tree.getNode(targetId)
+        const newIndex = autoUpdateParent
+          ? newParent!.getChildren().findIndex(n => n.id === srcId)
+          : newParent!.getChildren().length
+        ctx.events.emit({ name: 'move', index: newIndex, parent: newParent, oldIndex, oldParent, node: src, event: e })
         return
       }
 
@@ -313,27 +380,38 @@ export const dnd: SpliceTreePlugin = {
           Reflect.set(src.original, parentField, parentId)
           ctx.events.emit({ name: 'visibility', keys: ctx.tree.expandedKeys() })
         }
-        ctx.events.emit({ name: 'move', id: srcId, parentId, position, beforeId: targetId })
+        const siblings = siblingsOf(parentId).filter(n => n.id !== srcId)
+        const idx = siblings.findIndex(n => n.id === targetId)
+        const newParent = parent
+        const newIndex = autoUpdateParent
+          ? (newParent ? newParent.getChildren().findIndex(n => n.id === srcId) : ctx.tree.items().filter(n => !n.getParent()).findIndex(n => n.id === srcId))
+          : (idx >= 0 ? idx : 0)
+        ctx.events.emit({ name: 'move', index: newIndex, parent: newParent, oldIndex, oldParent, node: src, event: e })
         return
       }
 
-      const rawSiblings = parentId ? ctx.tree.getNode(parentId)!.getChildren() : ctx.tree.items().filter(n => !n.getParent())
+      const rawSiblings = siblingsOf(parentId)
       const siblings = rawSiblings.filter(n => n.id !== srcId)
       const idx = siblings.findIndex(n => n.id === targetId)
       const afterSibling = idx >= 0 ? siblings[idx + 1]?.id : undefined
       if (autoUpdateParent) {
         ctx.tree.moveNode(srcId, parentId, afterSibling)
         Reflect.set(src.original, parentField, parentId)
-        ctx.events.emit({ name: 'visibility', keys: ctx.tree.expandedKeys() })
+        refresh()
       }
-      ctx.events.emit({ name: 'move', id: srcId, parentId, position, beforeId: afterSibling })
+      const newParent = parent
+      const predictedIndex = afterSibling ? (idx + 1) : siblings.length
+      const newIndex = autoUpdateParent
+        ? (newParent ? newParent.getChildren().findIndex(n => n.id === srcId) : ctx.tree.items().filter(n => !n.getParent()).findIndex(n => n.id === srcId))
+        : predictedIndex
+      ctx.events.emit({ name: 'move', index: newIndex, parent: newParent, oldIndex, oldParent, node: src, event: e })
     }
 
     /**
      * 完成拖拽：依据最后一次悬停位置执行移动并清理状态
      * @param targetId 释放时所处的目标节点 id
      */
-    const onDrop = (targetId: string) => {
+    const onDrop = (targetId: string, e?: DragEvent | MouseEvent) => {
       if (!draggingId) {
         return
       }
@@ -352,7 +430,7 @@ export const dnd: SpliceTreePlugin = {
       }
 
       for (const id of idsToProcess) {
-        drop(id, targetId, pos)
+        drop(id, targetId, pos, e)
       }
 
       hoverPositions.clear()
@@ -372,7 +450,9 @@ export const dnd: SpliceTreePlugin = {
       return {
         draggable: canDrag,
         onMousedown: (e: MouseEvent) => {
-          if (!handleSelector) return
+          if (!handleSelector) {
+            return
+          }
           const path = (e as any).composedPath?.() as Element[] | undefined
           const allowed = path?.some(el => (el as Element)?.matches?.(handleSelector)) ?? false
           if (allowed) {
@@ -393,21 +473,149 @@ export const dnd: SpliceTreePlugin = {
             onDragStart(id)
           }
         },
-        onDragend: (_e: DragEvent) => {
+        onDragend: (e: DragEvent) => {
           handleActive.delete(id)
+          if (!draggingId) {
+            return
+          }
+          const draggedIds = getDraggedNodeIds(draggingId)
+          // 提前隐藏 ghost，降低感知延迟
+          ghostPos = undefined
+          ctx.events.emit({ name: 'visibility', keys: ctx.tree.expandedKeys() })
+
+          if (containerHoverPos !== undefined) {
+            const parentId2 = containerHoverParentId
+            const rawSiblings = parentId2 ? ctx.tree.getNode(parentId2)!.getChildren() : ctx.tree.items().filter(n => !n.getParent())
+            const processIds = containerHoverPos === DropPosition.AFTER ? [...draggedIds].reverse() : draggedIds
+            for (const did of processIds) {
+              const siblings = rawSiblings.filter(n => n.id !== did)
+              const firstId = siblings[0]?.id
+              const beforeId = containerHoverPos === DropPosition.BEFORE ? firstId : undefined
+              const src2 = ctx.tree.getNode(did)
+              if (!src2) {
+                continue
+              }
+              const oldParent2 = src2.getParent()
+              const oldIndex2 = oldParent2 ? oldParent2.getChildren().findIndex(n => n.id === did) : ctx.tree.items().filter(n => !n.getParent()).findIndex(n => n.id === did)
+              if (autoUpdateParent) {
+                ctx.tree.moveNode(did, parentId2, beforeId)
+                Reflect.set(src2.original, parentField, parentId2)
+                ctx.events.emit({ name: 'visibility', keys: ctx.tree.expandedKeys() })
+              }
+              const newParent2 = parentId2 ? ctx.tree.getNode(parentId2)! : undefined
+              const newIndex2 = autoUpdateParent
+                ? (newParent2 ? newParent2.getChildren().findIndex(n => n.id === did) : ctx.tree.items().filter(n => !n.getParent()).findIndex(n => n.id === did))
+                : (containerHoverPos === DropPosition.BEFORE ? 0 : siblings.length)
+              ctx.events.emit({ name: 'move', index: newIndex2, parent: newParent2, oldIndex: oldIndex2, oldParent: oldParent2, node: src2!, event: e })
+            }
+            hoverPositions.clear()
+            draggingId = undefined
+            containerHoverParentId = undefined
+            containerHoverPos = undefined
+            ctx.events.emit({ name: 'visibility', keys: ctx.tree.expandedKeys() })
+            return
+          }
+
+          const targetId = lastHoverTargetId
+          const pos = targetId ? hoverPositions.get(targetId) : undefined
+          if (targetId && pos !== undefined) {
+            let idsToProcess = draggedIds
+            if (pos === DropPosition.AFTER) {
+              idsToProcess = [...draggedIds].reverse()
+            }
+            for (const did of idsToProcess) {
+              drop(did, targetId, pos, e)
+            }
+          }
+          hoverPositions.clear()
+          draggingId = undefined
+          ctx.events.emit({ name: 'visibility', keys: ctx.tree.expandedKeys() })
         },
         onDragover: (e: DragEvent) => {
           e.preventDefault()
           const el = e.currentTarget as HTMLElement
           onDragOver(id, el, e)
         },
-        onDragleave: (_e: DragEvent) => {
-          onDragLeave(id)
+        onDragleave: (e: DragEvent) => {
+          onDragLeave(id, e)
         },
         onDrop: (e: DragEvent) => {
           e.preventDefault()
-          onDrop(id)
+          onDrop(id, e)
           handleActive.delete(id)
+        },
+      }
+    }
+
+    const containerProps = (parentId?: string) => {
+      return {
+        onDragover: (e: DragEvent) => {
+          if (!draggingId) {
+            return
+          }
+          e.preventDefault()
+          const el = e.currentTarget as HTMLElement
+          const rect = el.getBoundingClientRect()
+          const y = ('clientY' in e ? e.clientY : 0) - rect.top
+          const ratio = Math.max(0, Math.min(1, rect.height ? y / rect.height : 0))
+          if (ratio < 0.5) {
+            containerHoverPos = DropPosition.BEFORE
+            ghostPos = DropPosition.BEFORE
+            ghostTop = el.offsetTop
+            ghostHeight = el.offsetHeight
+          } else {
+            containerHoverPos = DropPosition.AFTER
+            ghostPos = DropPosition.AFTER
+            ghostTop = el.offsetTop
+            ghostHeight = el.offsetHeight
+          }
+          containerHoverParentId = parentId
+          const styles = getComputedStyle(el)
+          ghostInsetLeft = Number.parseFloat(styles.paddingLeft || '0')
+          ghostInsetRight = Number.parseFloat(styles.paddingRight || '0')
+          ghostMarginLeft = Number.parseFloat(styles.marginLeft || '0')
+          ghostMarginRight = Number.parseFloat(styles.marginRight || '0')
+          ctx.events.emit({ name: 'visibility', keys: ctx.tree.expandedKeys() })
+        },
+        onDrop: (e: DragEvent) => {
+          e.preventDefault()
+          if (!draggingId || containerHoverPos === undefined) {
+            containerHoverParentId = undefined
+            containerHoverPos = undefined
+            ghostPos = undefined
+            return
+          }
+          const draggedIds = getDraggedNodeIds(draggingId)
+          const parentId2 = containerHoverParentId
+          const rawSiblings = parentId2 ? ctx.tree.getNode(parentId2)!.getChildren() : ctx.tree.items().filter(n => !n.getParent())
+          const processIds = containerHoverPos === DropPosition.AFTER ? [...draggedIds].reverse() : draggedIds
+          for (const id of processIds) {
+            const siblings = rawSiblings.filter(n => n.id !== id)
+            const firstId = siblings[0]?.id
+            const beforeId = containerHoverPos === DropPosition.BEFORE ? firstId : undefined
+            const src = ctx.tree.getNode(id)
+            if (!src) {
+              continue
+            }
+            const oldParent = src.getParent()
+            const oldIndex = oldParent ? oldParent.getChildren().findIndex(n => n.id === id) : ctx.tree.items().filter(n => !n.getParent()).findIndex(n => n.id === id)
+            if (autoUpdateParent) {
+              ctx.tree.moveNode(id, parentId2, beforeId)
+              Reflect.set(src.original, parentField, parentId2)
+              ctx.events.emit({ name: 'visibility', keys: ctx.tree.expandedKeys() })
+            }
+            const newParent = parentId2 ? ctx.tree.getNode(parentId2)! : undefined
+            const newIndex = autoUpdateParent
+              ? (newParent ? newParent.getChildren().findIndex(n => n.id === id) : ctx.tree.items().filter(n => !n.getParent()).findIndex(n => n.id === id))
+              : (containerHoverPos === DropPosition.BEFORE ? 0 : siblings.length)
+            ctx.events.emit({ name: 'move', index: newIndex, parent: newParent, oldIndex, oldParent, node: src!, event: e })
+          }
+          hoverPositions.clear()
+          draggingId = undefined
+          containerHoverParentId = undefined
+          containerHoverPos = undefined
+          ghostPos = undefined
+          ctx.events.emit({ name: 'visibility', keys: ctx.tree.expandedKeys() })
         },
       }
     }
@@ -450,6 +658,7 @@ export const dnd: SpliceTreePlugin = {
       // 通用 DOM 绑定集合
       dragProps,
       ghostStyle,
+      containerProps,
     }
   },
   /**

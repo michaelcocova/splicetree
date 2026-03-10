@@ -24,6 +24,23 @@ const { dragProps, ghostStyle } = tree
 // <div v-bind="ghostStyle({ padding: true, margin: false })" />
 ```
 
+### 容器外部顶/底释放（设置顶级 0/最后索引）
+
+将容器绑定 `containerProps()`，当在容器“外部顶部/底部”释放时：
+- 顶部：移动到顶级索引 0
+- 底部：移动到顶级末尾（索引为顶级最后一个）
+
+```vue
+<template>
+  <div class="relative flex flex-col items-stretch max-h-80 overflow-auto border w-full rounded p-1" v-bind="containerProps()">
+    <div v-bind="ghostStyle()" class="z-50" />
+    <div v-for="item in items" :key="item.id" v-bind="dragProps(item.id)">
+      {{ item.original.title }}
+    </div>
+  </div>
+</template>
+```
+
 ## 示例
 
 ### 基本拖拽 + 统一占位（ghost）
@@ -59,17 +76,15 @@ createSpliceTree(data, {
 import { useSpliceTree } from '@splicetree/adapter-vue'
 import dnd from '@splicetree/plugin-dnd'
 
-const { events, moveNode, getNode } = useSpliceTree(data, {
+const { events, moveNode } = useSpliceTree(data, {
   plugins: [dnd],
   configuration: { dnd: { autoUpdateParent: false } },
 })
 
-events.on('move', ({ id, parentId, beforeId }) => {
-  const node = getNode(id)
-  if (node) {
-    Reflect.set(node.original, 'parentId', parentId)
-  }
-  moveNode(id, parentId, beforeId)
+events.on('move', ({ node, parent, index }) => {
+  const parentId = parent?.id
+  const beforeId = parentId ? parent.getChildren()[index]?.id : undefined
+  moveNode(node.id, parentId, beforeId)
 })
 ```
 
@@ -113,9 +128,9 @@ events.on('move', ({ id, parentId, beforeId }) => {
 
 ### Events
 
-| 事件   | 负载                                                                           | 说明         |
-| ------ | ------------------------------------------------------------------------------ | ------------ |
-| `move` | `{ id: string, parentId?: string, position: DropPosition, beforeId?: string }` | 节点移动事件 |
+| 事件   | 负载                                                                                              | 说明         |
+| ------ | ------------------------------------------------------------------------------------------------- | ------------ |
+| `move` | `{ index: number, parent: Node\|undefined, oldIndex: number, oldParent: Node\|undefined, node: Node, event?: Event }` | 节点移动事件 |
 
 ### 实例方法
 
