@@ -9,11 +9,17 @@
 ```ts
 import { useSpliceTree } from '@splicetree/adapter-vue'
 
-const { items, selectedKeys, expand, collapse, toggleExpand } = useSpliceTree(data, {
-  configuration: {
-    defaultExpanded: ['a'],
+const expanded = ref<string[] | string>(['a'])
+
+const { items, selectedKeys, expand, collapse, toggleExpand } = useSpliceTree(
+  data,
+  {
+    configuration: {
+      defaultExpanded: ['a'],
+    },
+    expandedKeys: expanded,
   },
-})
+)
 ```
 
 在组件中：
@@ -51,3 +57,16 @@ const { items, selectedKeys, expand, collapse, toggleExpand } = useSpliceTree(da
 | `moveNode`        | `id: string, newParentId?: string, beforeId?`    | 移动节点到新父级并指定插入位置 |
 | `events.on`       | `(name, handler) => () => boolean`               | 订阅事件                       |
 | `events.emit`     | `payload`                                        | 派发事件                       |
+
+## 选项（适配器额外）
+
+| 名称           | 类型                                                     | 说明                                                                 |
+| -------------- | -------------------------------------------------------- | -------------------------------------------------------------------- |
+| `expandedKeys` | `Ref<string \| string[]> \| ComputedRef<...> \| WritableComputedRef<...>` | 响应式展开控制：展开给定 id（或 id 列表）及其父链，值变更时自动应用 |
+
+::: tip 关于 `expandedKeys`
+- 初始化后会立即根据 `expandedKeys` 展开一次
+- 后续当 `expandedKeys` 值变化时会再次展开
+- 每次 `syncData` 后也会重新应用，以保证目标路径可见
+- 若只想展开目标节点而不展开父链，可在 issue 中反馈需求
+:::
