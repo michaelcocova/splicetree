@@ -8,7 +8,7 @@ import type { NodeContext } from './utils/node'
 import { createEmitter } from './emitter'
 import { buildTree } from './impl'
 import { createReactive, initDefaultExpansion } from './utils'
-import { appendChildren as appendChildrenUtil, computeVisibleItems, moveNode as moveNodeUtil } from './utils/node'
+import { appendChildren as appendChildrenUtil, computeVisibleItems, moveNode as moveNodeUtil, removeNodes as removeNodesUtil } from './utils/node'
 
 /**
  * 创建 SpliceTree 树实例
@@ -20,6 +20,7 @@ export function createSpliceTree<T extends SpliceTreeData = SpliceTreeData>(
   data: T[],
   options: UseSpliceTreeOptions<T> = {},
 ): SpliceTreeInstance<T> {
+  let pluginCtx: SpliceTreePluginContext<T>
   const cfg = options.configuration ?? {}
   const keyField = cfg.keyField ?? 'id'
   const parentField = cfg.parentField ?? 'parent'
@@ -126,6 +127,19 @@ export function createSpliceTree<T extends SpliceTreeData = SpliceTreeData>(
       }
       moveNodeUtil<T>(ctx, id, newParentId, beforeId)
     },
+    remove(ids: string | string[]) {
+      const ctx: NodeContext<T> = {
+        map,
+        tree,
+        roots,
+        keyField,
+        parentCache,
+        childrenCache,
+        expandedKeys,
+        notify: emitVisibility,
+      }
+      removeNodesUtil<T>(ctx, ids)
+    },
     syncData(next: T[]) {
       tree.data = next
 
@@ -147,11 +161,15 @@ export function createSpliceTree<T extends SpliceTreeData = SpliceTreeData>(
       }
 
       applyNodeExtensions()
+      pluginCtx.roots = roots
+      pluginCtx.map = map
+      pluginCtx.parentCache = parentCache
+      pluginCtx.childrenCache = childrenCache
       emitVisibility()
     },
   }
 
-  const pluginCtx: SpliceTreePluginContext<T> = { tree, options, events }
+  pluginCtx = { tree, options, events, roots, map, parentCache, childrenCache }
   options?.plugins?.forEach((plugin) => {
     const api = plugin.setup?.(pluginCtx)
     Object.assign(tree, api)

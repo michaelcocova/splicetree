@@ -28,9 +28,9 @@ const tree = createSpliceTree(data, {
 
 ## Configuration
 
-| 选项                                      | 类型                                        | 默认值 | 说明                       |
-| ----------------------------------------- | ------------------------------------------- | ------ | -------------------------- |
-| `configuration.lazyLoad.loadChildren`     | `(node: SpliceTreeNode) => Promise<any[]>`  | `无`   | 异步加载并返回子节点数据   |
+| 选项                                  | 类型                                       | 默认值 | 说明                     |
+| ------------------------------------- | ------------------------------------------ | ------ | ------------------------ |
+| `configuration.lazyLoad.loadChildren` | `(node: SpliceTreeNode) => Promise<any[]>` | `无`   | 异步加载并返回子节点数据 |
 
 ## 示例
 
@@ -50,15 +50,15 @@ const tree = createSpliceTree(data, {
 
 ### 实例方法
 
-| 名称                | 参数                      | 说明                         |
-| ------------------- | ------------------------- | ---------------------------- |
-| `loadedKeys`        | `无`                      | 已加载集合                   |
-| `loadingKeys`       | `无`                      | 加载中的集合                 |
-| `isLoaded(id)`      | `id: string`              | 是否已加载                   |
-| `isLoading(id)`     | `id: string`              | 是否正在加载                 |
-| `load(id)`          | `id: string`              | 手动加载                     |
-| `expand(ids)`       | `ids: string \| string[]` | 覆盖：未加载时先加载再展开   |
-| `toggleExpand(ids)` | `ids: string \| string[]` | 覆盖：未加载时先加载再切换   |
+| 名称                | 参数                      | 说明                       |
+| ------------------- | ------------------------- | -------------------------- |
+| `loadedKeys`        | `无`                      | 已加载集合                 |
+| `loadingKeys`       | `无`                      | 加载中的集合               |
+| `isLoaded(id)`      | `id: string`              | 是否已加载                 |
+| `isLoading(id)`     | `id: string`              | 是否正在加载               |
+| `load(id)`          | `id: string`              | 手动加载                   |
+| `expand(ids)`       | `ids: string \| string[]` | 覆盖：未加载时先加载再展开 |
+| `toggleExpand(ids)` | `ids: string \| string[]` | 覆盖：未加载时先加载再切换 |
 
 ### 节点方法
 

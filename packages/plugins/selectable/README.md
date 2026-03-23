@@ -39,10 +39,10 @@ const tree = createSpliceTree(data, {
 
 - Configuration
 
-| 选项                                      | 类型        | 默认值 | 说明                         |
-| ----------------------------------------- | ----------- | ------ | ---------------------------- |
-| `configuration.selectable.multiple`       | `boolean`   | `false`| 是否启用多选                 |
-| `configuration.selectable.defaultSelected`| `string[]`  | `[]`   | 初始选中节点 id 集合         |
+| 选项                                       | 类型       | 默认值  | 说明                 |
+| ------------------------------------------ | ---------- | ------- | -------------------- |
+| `configuration.selectable.multiple`        | `boolean`  | `false` | 是否启用多选         |
+| `configuration.selectable.defaultSelected` | `string[]` | `[]`    | 初始选中节点 id 集合 |
 
 - 行为
   - 单选：点击选中当前节点
