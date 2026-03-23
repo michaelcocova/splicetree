@@ -1,6 +1,16 @@
 # Changelog
 
 
+## v3.0.1 – 2026-03-23
+
+### @splicetree/adapter-vue – 3.0.1
+
+### Patch Changes
+
+- 为 Vue 适配器新增 `expandedKeys` 选项（支持 `Ref/ComputedRef/WritableComputedRef<string | string[]>`），可按给定 id（或列表）及其父链自动展开；在值变更与 `syncData` 后会重新应用。同时更新文档说明。
+
+---
+
 ## v2.0.0 – 2026-02-10
 
 ### @splicetree/plugin-dnd – 2.0.0
