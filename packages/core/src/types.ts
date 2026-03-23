@@ -225,6 +225,11 @@ export interface SpliceTreeInstance<T = SpliceTreeData> {
    * @param beforeId 插入到指定兄弟节点之前（不传表示末尾）
    */
   moveNode: (id: string, newParentId: string | undefined, beforeId?: string) => void
+  /**
+   * 移除指定节点或节点列表（包含其子孙）
+   * @param id 单个 id 或 id 数组
+   */
+  remove: (id: string | string[]) => void
   syncData: (next: T[]) => void
 }
 
@@ -247,6 +252,13 @@ export interface SpliceTreePluginContext<T = SpliceTreeData> {
    * 事件总线
    */
   events: SpliceTreeEvents
+  /**
+   * 插件可访问的内部缓存
+   */
+  roots: SpliceTreeNode<T>[]
+  map: Map<string, SpliceTreeNode<T>>
+  parentCache: Map<string, SpliceTreeNode<T> | undefined>
+  childrenCache: Map<string, SpliceTreeNode<T>[]>
 }
 
 /**

@@ -64,6 +64,14 @@ for (const node of tree.items()) {
 
 <demo vue="./examples/core/ToggleExpandedAll.vue" />
 
+### 本地移除节点（不拉全量）
+
+<demo vue="./examples/core/RemoveNodes.vue" />
+
+### 自定义插件：临时隐藏（基于内部缓存）
+
+<demo vue="./examples/core/LocalPrunePlugin.vue" />
+
 ### 自定义 `Key` 字段
 
 <demo vue="./examples/core/CustomKeyField.vue" />
@@ -76,13 +84,13 @@ for (const node of tree.items()) {
 
 ### 参数
 
-| 参数                                   | 类型                    | 默认值         | 说明                        |
-| ------------------------------------ | --------------------- | ----------- | ------------------------- |
-| `plugins`                            | `SpliceTreePlugin[]`  | `[]`        | 插件列表                      |
-| `configuration.keyField`             | `string`              | `'id'`      | 作为节点唯一键的字段名               |
-| `configuration.parentField`          | `string`              | `'parent'`  | 作为父引用的字段名                 |
+| 参数                                 | 类型                  | 默认值      | 说明                                    |
+| ------------------------------------ | --------------------- | ----------- | --------------------------------------- |
+| `plugins`                            | `SpliceTreePlugin[]`  | `[]`        | 插件列表                                |
+| `configuration.keyField`             | `string`              | `'id'`      | 作为节点唯一键的字段名                  |
+| `configuration.parentField`          | `string`              | `'parent'`  | 作为父引用的字段名                      |
 | `configuration.defaultExpanded`      | `true \| string[]`    | `[]`        | 初始展开：`true` 展开全部或指定 ID 列表 |
-| `configuration.defaultExpandedLevel` | `number \| 'deepest'` | `undefined` | 初始展开层级：数字或 `'deepest'`    |
+| `configuration.defaultExpandedLevel` | `number \| 'deepest'` | `undefined` | 初始展开层级：数字或 `'deepest'`        |
 
 ::: danger 默认展开的优先级与规则
 
@@ -96,37 +104,38 @@ for (const node of tree.items()) {
 
 ### 实例方法
 
-| 名称                                     | 参数                                                                | 说明                |
-| -------------------------------------- | ----------------------------------------------------------------- | ----------------- |
-| `items()`                              | -                                                                 | 返回当前可见节点序列        |
-| `getNode(id)`                          | `id: string`                                                      | 通过 id 获取节点        |
-| `events`                               | -                                                                 | 事件总线（`on/emit`）   |
-| `expandedKeys()`                       | -                                                                 | 获取已展开的节点集合（数组）    |
-| `isExpanded(id)`                       | `id: string`                                                      | 判断节点是否展开          |
-| `expand(ids)`                          | `ids: string \| string[]`                                         | 展开单个或多个节点         |
-| `collapse(ids)`                        | `ids: string \| string[]`                                         | 收起单个或多个节点         |
-| `toggleExpand(ids)`                    | `ids: string \| string[]`                                         | 切换单个或多个节点的展开状态    |
-| `expandAll()`                          | -                                                                 | 展开全部节点            |
-| `collapseAll()`                        | -                                                                 | 收起全部节点            |
-| `toggleExpandAll()`                    | -                                                                 | 切换“全部展开/全部收起”     |
-| `appendChildren(parentId, children)`   | `parentId: string \| undefined; children: T[]`                    | 追加子节点             |
-| `moveNode(id, newParentId, beforeId?)` | `id: string; newParentId: string \| undefined; beforeId?: string` | 移动节点到新父级并可指定插入位置  |
+| 名称                                   | 参数                                                              | 说明                               |
+| -------------------------------------- | ----------------------------------------------------------------- | ---------------------------------- |
+| `items()`                              | -                                                                 | 返回当前可见节点序列               |
+| `getNode(id)`                          | `id: string`                                                      | 通过 id 获取节点                   |
+| `events`                               | -                                                                 | 事件总线（`on/emit`）              |
+| `expandedKeys()`                       | -                                                                 | 获取已展开的节点集合（数组）       |
+| `isExpanded(id)`                       | `id: string`                                                      | 判断节点是否展开                   |
+| `expand(ids)`                          | `ids: string \| string[]`                                         | 展开单个或多个节点                 |
+| `collapse(ids)`                        | `ids: string \| string[]`                                         | 收起单个或多个节点                 |
+| `toggleExpand(ids)`                    | `ids: string \| string[]`                                         | 切换单个或多个节点的展开状态       |
+| `remove(ids)`                          | `ids: string \| string[]`                                         | 移除节点及其子孙并刷新可见列表     |
+| `expandAll()`                          | -                                                                 | 展开全部节点                       |
+| `collapseAll()`                        | -                                                                 | 收起全部节点                       |
+| `toggleExpandAll()`                    | -                                                                 | 切换“全部展开/全部收起”            |
+| `appendChildren(parentId, children)`   | `parentId: string \| undefined; children: T[]`                    | 追加子节点                         |
+| `moveNode(id, newParentId, beforeId?)` | `id: string; newParentId: string \| undefined; beforeId?: string` | 移动节点到新父级并可指定插入位置   |
 | `syncData(next)`                       | `next: T[]`                                                       | 同步数据源并刷新内部缓存与节点扩展 |
 
 ### 节点属性
 
-| 名称         | 说明         |
-| ---------- | ---------- |
-| `id`       | 节点唯一标识     |
-| `original` | 原始数据       |
+| 名称       | 说明              |
+| ---------- | ----------------- |
+| `id`       | 节点唯一标识      |
+| `original` | 原始数据          |
 | `level`    | 层级（从 0 开始） |
 
 ### 节点方法
 
-| 名称             | 参数 | 说明      |
-| -------------- | -- | ------- |
-| `isExpanded`   | -  | 是否展开    |
-| `hasChildren`  | -  | 是否有子节点  |
-| `getParent`    | -  | 获取父节点   |
-| `getChildren`  | -  | 获取子节点数组 |
-| `toggleExpand` | -  | 切换展开状态  |
+| 名称           | 参数 | 说明           |
+| -------------- | ---- | -------------- |
+| `isExpanded`   | -    | 是否展开       |
+| `hasChildren`  | -    | 是否有子节点   |
+| `getParent`    | -    | 获取父节点     |
+| `getChildren`  | -    | 获取子节点数组 |
+| `toggleExpand` | -    | 切换展开状态   |

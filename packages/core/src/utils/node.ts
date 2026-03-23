@@ -156,3 +156,51 @@ export function moveNode<T extends SpliceTreeData>(
   setLevelRecursively(node, ctx.childrenCache, node.level)
   ctx.notify()
 }
+
+export function removeNodes<T extends SpliceTreeData>(
+  ctx: NodeContext<T>,
+  ids: string | string[],
+) {
+  const list = Array.isArray(ids) ? ids : [ids]
+  const toRemove = new Set<string>()
+  const collect = (id: string) => {
+    if (toRemove.has(id)) {
+      return
+    }
+    toRemove.add(id)
+    const children = ctx.childrenCache.get(id) ?? []
+    for (const c of children) {
+      collect(c.id)
+    }
+  }
+  for (const id of list) {
+    if (ctx.map.has(id)) {
+      collect(id)
+    }
+  }
+  for (const id of toRemove) {
+    const parent = ctx.parentCache.get(id)
+    if (parent) {
+      const arr = ctx.childrenCache.get(parent.id) ?? []
+      const idx = arr.findIndex(n => n.id === id)
+      if (idx >= 0) {
+        arr.splice(idx, 1)
+      }
+    } else {
+      const idx = ctx.roots.findIndex(n => n.id === id)
+      if (idx >= 0) {
+        ctx.roots.splice(idx, 1)
+      }
+    }
+  }
+  for (const id of toRemove) {
+    ctx.childrenCache.delete(id)
+    ctx.parentCache.delete(id)
+    ctx.map.delete(id)
+    ctx.expandedKeys.delete(id)
+  }
+  for (const r of ctx.roots) {
+    setLevelRecursively(r, ctx.childrenCache, 0)
+  }
+  ctx.notify()
+}

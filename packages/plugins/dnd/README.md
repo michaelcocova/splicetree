@@ -23,7 +23,7 @@ const tree = createSpliceTree(data, {
   configuration: {
     dnd: {
       // 控制可拖拽
-      disabledDrag: (n) => n.level === 2, // 例如：禁用所有 2 级节点的拖拽
+      disabledDrag: n => n.level === 2, // 例如：禁用所有 2 级节点的拖拽
       // 控制可放置
       levelMatrix: {
         // 例如：3 级可以放到 2 级「内」，但 2 级不能放到 1 级「内」
@@ -36,7 +36,9 @@ const tree = createSpliceTree(data, {
       ],
       // 完全自定义：覆盖所有规则（高优先级）
       canDrop: (src, tgt, pos) => {
-        if (src.id === 'a' && tgt.id === 'b') return false
+        if (src.id === 'a' && tgt.id === 'b') {
+          return false
+        }
         return true
       },
     },
@@ -48,16 +50,16 @@ const tree = createSpliceTree(data, {
 
 ### Options
 
-| 选项               | 类型                                                         | 默认值 | 说明                                                                 |
-| ------------------ | ------------------------------------------------------------ | ------ | -------------------------------------------------------------------- |
-| `autoUpdateParent` | `boolean`                                                    | `true` | 拖拽后自动更新源节点的父字段；为 `false` 时不写回且不移动           |
-| `autoExpandOnDrop` | `boolean`                                                    | `true` | 拖入后自动展开目标节点                                              |
-| `readonly`         | `boolean`                                                    | `false`| 只读模式，禁用拖拽与放置                                            |
-| `reorderOnly`      | `boolean`                                                    | `false`| 仅允许同层级排序（禁用 `INSIDE` 放入子级）                          |
-| `disabledDrag`     | `boolean \| string[] \| (node: DndNode) => boolean`          | `无`   | 禁用拖拽：布尔、ID 列表或方法                                       |
-| `levelMatrix`      | `Record<level, Record<level, { before?: boolean; inside?: boolean; after?: boolean }>>` | `无`   | 基于层级的允许矩阵。未显式配置的组合默认允许                        |
-| `denyDropPairs`    | `{ fromId: string; toId: string; positions?: DropPosition[] }[]` | `无`   | 显式禁止某些源-目标的放置；未指定 `positions` 时，禁止所有落点      |
-| `canDrop`          | `(src: DndNode, tgt: DndNode, position: DropPosition) => boolean` | `无`   | 自定义总规则（高优先级，返回 `true/false` 覆盖其它规则）            |
+| 选项               | 类型                                                                                    | 默认值  | 说明                                                           |
+| ------------------ | --------------------------------------------------------------------------------------- | ------- | -------------------------------------------------------------- |
+| `autoUpdateParent` | `boolean`                                                                               | `true`  | 拖拽后自动更新源节点的父字段；为 `false` 时不写回且不移动      |
+| `autoExpandOnDrop` | `boolean`                                                                               | `true`  | 拖入后自动展开目标节点                                         |
+| `readonly`         | `boolean`                                                                               | `false` | 只读模式，禁用拖拽与放置                                       |
+| `reorderOnly`      | `boolean`                                                                               | `false` | 仅允许同层级排序（禁用 `INSIDE` 放入子级）                     |
+| `disabledDrag`     | `boolean \| string[] \| (node: DndNode) => boolean`                                     | `无`    | 禁用拖拽：布尔、ID 列表或方法                                  |
+| `levelMatrix`      | `Record<level, Record<level, { before?: boolean; inside?: boolean; after?: boolean }>>` | `无`    | 基于层级的允许矩阵。未显式配置的组合默认允许                   |
+| `denyDropPairs`    | `{ fromId: string; toId: string; positions?: DropPosition[] }[]`                        | `无`    | 显式禁止某些源-目标的放置；未指定 `positions` 时，禁止所有落点 |
+| `canDrop`          | `(src: DndNode, tgt: DndNode, position: DropPosition) => boolean`                       | `无`    | 自定义总规则（高优先级，返回 `true/false` 覆盖其它规则）       |
 
 ### Events
 
@@ -87,6 +89,7 @@ const tree = createSpliceTree(data, {
 | `isDisabled()`      | `无` | 当前节点是否禁用拖拽 |
 
 ## 规则优先级
+
 - `readonly` → 全面禁止
 - `canDrop` → 优先级最高，返回值直接决定是否允许
 - `denyDropPairs` → 其次，命中即禁止

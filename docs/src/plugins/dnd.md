@@ -27,6 +27,7 @@ const { dragProps, ghostStyle } = tree
 ### 容器外部顶/底释放（设置顶级 0/最后索引）
 
 将容器绑定 `containerProps()`，当在容器“外部顶部/底部”释放时：
+
 - 顶部：移动到顶级索引 0
 - 底部：移动到顶级末尾（索引为顶级最后一个）
 
@@ -118,18 +119,18 @@ events.on('move', ({ node, parent, index }) => {
 
 ### Configuration（简化）
 
-| 选项                                 | 类型      | 默认值    | 说明                                 |
-| ------------------------------------ | --------- | --------- | ------------------------------------ |
-| `configuration.dnd.autoUpdateParent` | `boolean` | `true`    | 是否在 `onDrop` 时执行实际移动与写回 |
-| `configuration.dnd.autoExpandOnDrop` | `boolean` | `true`    | 拖入后自动展开目标节点               |
-| `configuration.dnd.readonly`         | `boolean` | `false`   | 全局只读，禁止所有拖拽与排序         |
-| `configuration.dnd.color`            | `string`  | `#4224da` | 统一占位（ghost）指示颜色            |
+| 选项                                 | 类型      | 默认值    | 说明                                     |
+| ------------------------------------ | --------- | --------- | ---------------------------------------- |
+| `configuration.dnd.autoUpdateParent` | `boolean` | `true`    | 是否在 `onDrop` 时执行实际移动与写回     |
+| `configuration.dnd.autoExpandOnDrop` | `boolean` | `true`    | 拖入后自动展开目标节点                   |
+| `configuration.dnd.readonly`         | `boolean` | `false`   | 全局只读，禁止所有拖拽与排序             |
+| `configuration.dnd.color`            | `string`  | `#4224da` | 统一占位（ghost）指示颜色                |
 | `configuration.dnd.handle`           | `string`  | `无`      | 仅允许在句柄元素上拖拽（例如 `.handle`） |
 
 ### Events
 
-| 事件   | 负载                                                                                              | 说明         |
-| ------ | ------------------------------------------------------------------------------------------------- | ------------ |
+| 事件   | 负载                                                                                                                  | 说明         |
+| ------ | --------------------------------------------------------------------------------------------------------------------- | ------------ |
 | `move` | `{ index: number, parent: Node\|undefined, oldIndex: number, oldParent: Node\|undefined, node: Node, event?: Event }` | 节点移动事件 |
 
 ### 实例方法

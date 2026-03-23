@@ -1,5 +1,19 @@
 # @splicetree/core
 
+## 3.0.2
+
+### Patch Changes
+
+- 核心：
+  - 新增实例方法 `remove(ids)`，从本地缓存移除指定节点及其子孙，维护 `roots/childrenCache/parentCache/map` 与 `expandedKeys` 并刷新可见列表
+  - 插件上下文新增可访问的内部缓存字段：`roots`、`map`、`parentCache`、`childrenCache`，便于编写自定义插件
+
+  Vue 适配器：
+  - 新增选项 `expandedKeys`（`Ref/ComputedRef/WritableComputedRef<string | string[]>`），自动展开目标 id 及其父链；在值变化与 `syncData` 后重新应用
+
+  文档：
+  - 更新核心与适配器文档，增加示例与说明
+
 ## 3.0.1
 
 ## 3.0.0

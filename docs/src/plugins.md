@@ -53,6 +53,7 @@ export const myPlugin: SpliceTreePlugin = {
     // 读取分类配置：ctx.options.configuration.<pluginName>
     const cfg = (ctx.options?.configuration?.myPlugin ?? {}) as Record<string, unknown>
     // 初始化状态与方法；ctx.tree / ctx.options / ctx.events 可用
+    // ctx.roots / ctx.map / ctx.parentCache / ctx.childrenCache 提供内部缓存访问
     // 需要触发渲染时，派发事件：
     // ctx.events.emit({ name: 'visibility', keys: ctx.tree.expandedKeys() })
     return {
