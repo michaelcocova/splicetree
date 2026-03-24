@@ -1,5 +1,14 @@
 # @splicetree/adapter-vue
 
+## 3.1.0
+
+### Minor Changes
+
+- Vue 适配器：
+  - 优化数据同步策略：仅在“结构性变更”（新增/删除节点或父级变化）时调用 `syncData`，字段级变更通过 `updateOriginal` 合并，避免重建导致展开/懒加载状态丢失
+  - 提取同步逻辑到 `src/utils.ts`（`isStructuralChange`、`applyFieldPatches`），提升可读性与可维护性
+  - 继续支持 `expandedKeys` 响应式展开（保持路径可见）
+
 ## 3.0.2
 
 ### Patch Changes

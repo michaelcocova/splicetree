@@ -1,5 +1,13 @@
 # @splicetree/plugin-lazy-load
 
+## 3.1.0
+
+### Minor Changes
+
+- Lazy-Load 插件：
+  - 覆盖 `syncData`，在重建后恢复此前已懒加载的子树并重新应用覆盖方法与事件派发（`lazyload`）
+  - 追加子节点后，新节点的覆盖方法与实例能力保持一致（与核心的 `extendNode` 自动应用配合）
+
 ## 3.0.2
 
 ## 3.0.1

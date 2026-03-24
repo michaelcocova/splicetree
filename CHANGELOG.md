@@ -1,6 +1,35 @@
 # Changelog
 
 
+## v3.1.0 – 2026-03-24
+
+### @splicetree/core – 3.1.0
+
+### Minor Changes
+
+- Core：
+  - 新增实例方法 `updateOriginal(id, patch)`：安全更新原始数据；父级变更自动转为 `moveNode` 处理，禁止直接修改主键
+  - `appendChildren` 后为新节点自动应用所有已启用插件的 `extendNode`，确保新增节点具备完整方法集合
+
+### @splicetree/plugin-lazy-load – 3.1.0
+
+### Minor Changes
+
+- Lazy-Load 插件：
+  - 覆盖 `syncData`，在重建后恢复此前已懒加载的子树并重新应用覆盖方法与事件派发（`lazyload`）
+  - 追加子节点后，新节点的覆盖方法与实例能力保持一致（与核心的 `extendNode` 自动应用配合）
+
+### @splicetree/adapter-vue – 3.1.0
+
+### Minor Changes
+
+- Vue 适配器：
+  - 优化数据同步策略：仅在“结构性变更”（新增/删除节点或父级变化）时调用 `syncData`，字段级变更通过 `updateOriginal` 合并，避免重建导致展开/懒加载状态丢失
+  - 提取同步逻辑到 `src/utils.ts`（`isStructuralChange`、`applyFieldPatches`），提升可读性与可维护性
+  - 继续支持 `expandedKeys` 响应式展开（保持路径可见）
+
+---
+
 ## v3.0.2 – 2026-03-23
 
 ### @splicetree/core – 3.0.2

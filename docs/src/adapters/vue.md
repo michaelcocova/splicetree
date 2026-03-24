@@ -70,4 +70,10 @@ const { items, selectedKeys, expand, collapse, toggleExpand } = useSpliceTree(
 - 后续当 `expandedKeys` 值变化时会再次展开
 - 每次 `syncData` 后也会重新应用，以保证目标路径可见
 - 若只想展开目标节点而不展开父链，可在 issue 中反馈需求
-  :::
+
+## 数据更新策略
+
+- 适配器监听到 `data` 引用变化时，会先判断是否存在“结构性变更”（新增/删除节点或父级变化）
+  - 结构性变更：调用 `tree.syncData(nextArray)` 重建
+  - 非结构性变更：逐项调用 `updateOriginal(id, patch)` 合并字段变更，避免重建导致的状态丢失
+- 与懒加载配合：即使发生重建，懒加载插件会恢复此前已加载的子树与方法覆盖

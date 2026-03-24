@@ -1,5 +1,13 @@
 # @splicetree/core
 
+## 3.1.0
+
+### Minor Changes
+
+- Core：
+  - 新增实例方法 `updateOriginal(id, patch)`：安全更新原始数据；父级变更自动转为 `moveNode` 处理，禁止直接修改主键
+  - `appendChildren` 后为新节点自动应用所有已启用插件的 `extendNode`，确保新增节点具备完整方法集合
+
 ## 3.0.2
 
 ### Patch Changes
