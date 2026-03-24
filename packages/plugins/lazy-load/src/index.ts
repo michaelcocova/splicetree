@@ -73,6 +73,7 @@ export const lazyLoad: SpliceTreePlugin = {
     const { loadChildren } = cfg
     const loadedKeys = new Set<string>()
     const loadingKeys = new Set<string>()
+    const loadedChildrenData = new Map<string, any[]>()
     const isLoaded = (id: string) => loadedKeys.has(id)
     const isLoading = (id: string) => loadingKeys.has(id)
 
@@ -119,6 +120,7 @@ export const lazyLoad: SpliceTreePlugin = {
       const children = await loadChildren(node)
       if (children?.length) {
         ctx.tree.appendChildren(id, children)
+        loadedChildrenData.set(id, children)
         for (const c of children) {
           const childId = String(Reflect.get(c, ctx.tree.options?.configuration?.keyField ?? 'id'))
           const childNode = ctx.tree.getNode(childId)
@@ -135,6 +137,7 @@ export const lazyLoad: SpliceTreePlugin = {
 
     const origExpand = ctx.tree.expand.bind(ctx.tree)
     const origToggle = ctx.tree.toggleExpand.bind(ctx.tree)
+    const origSync = ctx.tree.syncData.bind(ctx.tree)
 
     /**
      * 覆盖 expand：在展开前确保子节点已加载
@@ -166,6 +169,29 @@ export const lazyLoad: SpliceTreePlugin = {
       }
       origToggle(ids)
     }
+    /**
+     * 覆盖 syncData：在重建后重新附加已加载的子节点数据并恢复覆盖
+     */
+    const syncData = (next: any[]) => {
+      origSync(next)
+      if (loadedChildrenData.size) {
+        for (const [parentId, children] of loadedChildrenData.entries()) {
+          if (!ctx.tree.getNode(parentId)) {
+            continue
+          }
+          ctx.tree.appendChildren(parentId, children)
+          for (const c of children) {
+            const childId = String(Reflect.get(c, ctx.tree.options?.configuration?.keyField ?? 'id'))
+            const childNode = ctx.tree.getNode(childId)
+            if (childNode) {
+              applyLazyOverrides(childNode)
+            }
+          }
+        }
+        ctx.events.emit({ name: 'visibility', keys: ctx.tree.expandedKeys() })
+        ctx.events.emit({ name: 'lazyload', keys: Array.from(loadedKeys) })
+      }
+    }
 
     return {
       loadedKeys,
@@ -175,6 +201,7 @@ export const lazyLoad: SpliceTreePlugin = {
       load,
       expand,
       toggleExpand,
+      syncData,
     }
   },
   /**

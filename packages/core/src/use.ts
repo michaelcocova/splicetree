@@ -110,7 +110,10 @@ export function createSpliceTree<T extends SpliceTreeData = SpliceTreeData>(
         parentCache,
         childrenCache,
         expandedKeys,
-        notify: emitVisibility,
+        notify: () => {
+          applyNodeExtensions()
+          emitVisibility()
+        },
       }
       appendChildrenUtil<T>(ctx, parentId, children)
     },
@@ -139,6 +142,29 @@ export function createSpliceTree<T extends SpliceTreeData = SpliceTreeData>(
         notify: emitVisibility,
       }
       removeNodesUtil<T>(ctx, ids)
+    },
+    updateOriginal(id: string, patch: Partial<T>) {
+      const node = map.get(id)
+      if (!node) {
+        return false
+      }
+      const hasKeyChange = Object.prototype.hasOwnProperty.call(patch, keyField)
+      if (hasKeyChange) {
+        return false
+      }
+      const hasParentChange = Object.prototype.hasOwnProperty.call(patch, parentField)
+      if (hasParentChange) {
+        const nextParent = (patch as any)[parentField]
+        const currentParent = node.getParent()?.id
+        if (nextParent !== currentParent) {
+          tree.moveNode(id, nextParent as any)
+        }
+        // 移除结构字段，剩余字段再合并
+        delete (patch as any)[parentField]
+      }
+      Object.assign(node.original as any, patch)
+      emitVisibility()
+      return true
     },
     syncData(next: T[]) {
       tree.data = next
@@ -193,6 +219,9 @@ export function createSpliceTree<T extends SpliceTreeData = SpliceTreeData>(
         } else {
           tree.collapse(node.id)
         }
+      }
+      node.updateOriginal = (patch: Partial<T>) => {
+        tree.updateOriginal(node.id, patch)
       }
     }
   }

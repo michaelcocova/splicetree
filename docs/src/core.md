@@ -72,6 +72,19 @@ for (const node of tree.items()) {
 
 <demo vue="./examples/core/LocalPrunePlugin.vue" />
 
+### 更新原始数据（安全方式）
+
+```ts
+// 更新非结构字段（例如描述）
+tree.updateOriginal('a', { description: 'New desc' })
+// 或在节点上调用语法糖
+const n = tree.getNode('a')
+n?.updateOriginal({ description: 'New desc' })
+// 变更父级将自动转为 moveNode 处理
+tree.updateOriginal('a', { parent: 'b' })
+// 不支持直接修改主键字段（id）；如需重命名请使用 syncData 或提供专门 API
+```
+
 ### 自定义 `Key` 字段
 
 <demo vue="./examples/core/CustomKeyField.vue" />
@@ -115,6 +128,7 @@ for (const node of tree.items()) {
 | `collapse(ids)`                        | `ids: string \| string[]`                                         | 收起单个或多个节点                 |
 | `toggleExpand(ids)`                    | `ids: string \| string[]`                                         | 切换单个或多个节点的展开状态       |
 | `remove(ids)`                          | `ids: string \| string[]`                                         | 移除节点及其子孙并刷新可见列表     |
+| `updateOriginal(id, patch)`            | `id: string; patch: Partial<T>`                                   | 更新原始数据；不支持直接改主键     |
 | `expandAll()`                          | -                                                                 | 展开全部节点                       |
 | `collapseAll()`                        | -                                                                 | 收起全部节点                       |
 | `toggleExpandAll()`                    | -                                                                 | 切换“全部展开/全部收起”            |

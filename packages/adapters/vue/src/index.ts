@@ -2,6 +2,7 @@ import type { SpliceTreeData, SpliceTreeInstance, SpliceTreeNode, UseSpliceTreeO
 import type { ComputedRef, Ref, ShallowRef, WritableComputedRef } from 'vue'
 import { createSpliceTree } from '@splicetree/core'
 import { shallowRef, toValue, watch } from 'vue'
+import { applyFieldPatches, isStructuralChange } from './utils'
 
 export interface UseSpliceTreeReturn<T extends SpliceTreeData = SpliceTreeData>
   extends Omit<SpliceTreeInstance<T>, 'items' | 'selectedKeys'> {
@@ -65,11 +66,20 @@ export function useSpliceTree<T extends SpliceTreeData = SpliceTreeData>(
   createTree()
   watch(
     () => toValue(data),
-    () => {
-      api.value.syncData(toValue(data))
+    (next) => {
+      const cfg = options?.configuration ?? {}
+      const keyField = (cfg as any).keyField ?? 'id'
+      const parentField = (cfg as any).parentField ?? 'parent'
+      const prev = (api.value?.data ?? [])
+      const structural = isStructuralChange(prev, next, keyField, parentField)
+      if (structural) {
+        api.value.syncData(next)
+      } else {
+        applyFieldPatches(api.value, next, keyField, parentField)
+      }
       applyExpandedKeys(options?.expandedKeys ? toValue(options.expandedKeys) : undefined)
     },
-    { deep: true, immediate: false },
+    { immediate: false },
   )
   watch(
     () => (options?.expandedKeys ? toValue(options.expandedKeys) : undefined),

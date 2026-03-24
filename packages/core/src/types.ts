@@ -64,6 +64,7 @@ export interface SpliceTreeNode<T = SpliceTreeData> {
    * @param expand 不传表示切换；true/false 表示显式设置
    */
   toggleExpand: Fn<void, boolean | undefined>
+  updateOriginal: (patch: Partial<T>) => void
 }
 
 /**
@@ -230,6 +231,12 @@ export interface SpliceTreeInstance<T = SpliceTreeData> {
    * @param id 单个 id 或 id 数组
    */
   remove: (id: string | string[]) => void
+  /**
+   * 更新节点原始数据（非结构字段）
+   * - 若包含父级字段变更，将转为 moveNode 处理
+   * - 不支持直接修改主键字段
+   */
+  updateOriginal: (id: string, patch: Partial<T>) => boolean
   syncData: (next: T[]) => void
 }
 
