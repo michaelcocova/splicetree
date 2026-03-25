@@ -1,16 +1,35 @@
 /** dnd types */
 
+import type { SpliceTreeNode } from '@splicetree/core'
+
 export interface DndNode {
   id: string
   level: number
   parentId?: string
   root?: boolean
 }
-
-export interface DragBehavior {
-  draggable?: boolean
-  sortable?: boolean
-  nestable?: boolean
+export type BehaviorPredicate<T = unknown>
+  = | boolean
+    | ((target: SpliceTreeNode<T>) => boolean | Promise<boolean>)
+export interface DragBehavior<T = unknown> {
+  /**
+   * 控制是否允许作为拖拽源在当前目标上执行拖放
+   * - 布尔：true/false 全局允许或禁止
+   * - 函数：基于目标节点动态判断；可返回 Promise<boolean>
+   */
+  draggable?: BehaviorPredicate<T>
+  /**
+   * 控制是否允许在目标节点的前后排序
+   * - 布尔：true/false 全局允许或禁止
+   * - 函数：基于目标节点动态判断；可返回 Promise<boolean>
+   */
+  sortable?: BehaviorPredicate<T>
+  /**
+   * 控制能否作为子节点拖入
+   * - 布尔：true/false 全局允许或禁止
+   * - 函数：基于目标节点动态判断；可返回 Promise<boolean>
+   */
+  nestable?: BehaviorPredicate<T>
 }
 
 export enum DropPosition {

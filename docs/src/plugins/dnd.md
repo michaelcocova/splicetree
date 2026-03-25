@@ -99,7 +99,7 @@ events.on('move', ({ node, parent, index }) => {
 
 <demo vue="../examples/dnd/Readonly.vue" />
 
-### 按节点行为覆盖
+### 按节点行为控制
 
 #### 禁拖拽源
 
@@ -109,11 +109,11 @@ events.on('move', ({ node, parent, index }) => {
 
 <demo vue="../examples/dnd/BehaviorSortable.vue" />
 
-#### 拖这个节点：不能进其它节点里面
+#### 拖这个节点：文件/目录能进目录 不能进文件
 
 <demo vue="../examples/dnd/BehaviorNestable.vue" />
 
-> 说明：这些设置说的是“被你拖的那个节点能不能做事”。比如 `nestable: false` 就是“拖这个节点，不能进其它节点里面”。不影响目标愿不愿意接收。
+> 说明：这些设置说的是“被你拖的那个节点能不能做事”。比如 `nestable: false` 就是“拖这个节点，不能进其它节点里面”。不影响目标愿不愿意接收。可传函数/异步函数 `(target) => boolean | Promise<boolean>` 动态按目标判断；当返回 `false` 时占位（ghost）不会显示。
 
 ## API
 
@@ -135,17 +135,17 @@ events.on('move', ({ node, parent, index }) => {
 
 ### 实例方法
 
-| 名称             | 参数                                                                                     | 说明                                                         |
-| ---------------- | ---------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
-| `drop`           | `srcId: string; targetId: string; position: DropPosition`                                | 执行移动                                                     |
-| `onDragStart`    | `id: string`                                                                             | 标记拖拽源                                                   |
-| `onDragOver`     | `id: string; el: HTMLElement; e: DragEvent \| MouseEvent`                                | 更新目标悬停位置                                             |
-| `onDragLeave`    | `id: string`                                                                             | 清理悬停位置                                                 |
-| `onDrop`         | `targetId: string`                                                                       | 根据当前悬停位置执行移动                                     |
-| `hoverPositions` | `无`                                                                                     | 目标悬停位置缓存                                             |
-| `draggingId`     | `无`                                                                                     | 当前正在拖拽的节点 id                                        |
-| `dragProps`      | `id: string; behavior?: { draggable?: boolean; sortable?: boolean; nestable?: boolean }` | DOM 事件绑定集合（逐节点），可覆盖节点拖动/排序/拖入能力     |
-| `ghostStyle`     | `opts?: { padding?: boolean, margin?: boolean }`                                         | 统一占位样式绑定对象；默认同时减去容器左右 padding 与 margin |
+| 名称             | 参数                                                                                                                                                                                                                                                                      | 说明                                                         |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
+| `drop`           | `srcId: string; targetId: string; position: DropPosition`                                                                                                                                                                                                                 | 执行移动                                                     |
+| `onDragStart`    | `id: string`                                                                                                                                                                                                                                                              | 标记拖拽源                                                   |
+| `onDragOver`     | `id: string; el: HTMLElement; e: DragEvent \| MouseEvent`                                                                                                                                                                                                                 | 更新目标悬停位置                                             |
+| `onDragLeave`    | `id: string`                                                                                                                                                                                                                                                              | 清理悬停位置                                                 |
+| `onDrop`         | `targetId: string`                                                                                                                                                                                                                                                        | 根据当前悬停位置执行移动                                     |
+| `hoverPositions` | `无`                                                                                                                                                                                                                                                                      | 目标悬停位置缓存                                             |
+| `draggingId`     | `无`                                                                                                                                                                                                                                                                      | 当前正在拖拽的节点 id                                        |
+| `dragProps`      | `id: string; behavior?: { draggable?: boolean \| (target: SpliceTreeNode) => boolean \| Promise<boolean>; sortable?: boolean \| (target: SpliceTreeNode) => boolean \| Promise<boolean>; nestable?: boolean \| (target: SpliceTreeNode) => boolean \| Promise<boolean> }` | DOM 事件绑定集合（逐节点），可覆盖节点拖动/排序/拖入能力     |
+| `ghostStyle`     | `opts?: { padding?: boolean, margin?: boolean }`                                                                                                                                                                                                                          | 统一占位样式绑定对象；默认同时减去容器左右 padding 与 margin |
 
 ### 节点方法
 

@@ -26,6 +26,8 @@
     "changelog:aggregate": "node scripts/aggregate-changeset.js"
   },
   "dependencies": {
+    "@types/lodash-es": "^4.17.12",
+    "lodash-es": "^4.17.23",
     "vue": "^3.0.0"
   },
   "devDependencies": {

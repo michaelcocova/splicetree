@@ -8,13 +8,13 @@ declare module '@splicetree/core' {
   interface SpliceTreeConfiguration {
     dnd?: DndOptions
   }
-  interface SpliceTreeEventPayloadMap {
+  interface SpliceTreeEventPayloadMap<T = unknown> {
     move: {
       index: number
-      parent: SpliceTreeNode<any> | undefined
+      parent: SpliceTreeNode<T> | undefined
       oldIndex: number
-      oldParent: SpliceTreeNode<any> | undefined
-      node: SpliceTreeNode<any>
+      oldParent: SpliceTreeNode<T> | undefined
+      node: SpliceTreeNode<T>
       event?: DragEvent | MouseEvent
     }
   }
@@ -110,6 +110,8 @@ export const dnd: SpliceTreePlugin = {
     let containerHoverParentId: string | undefined
     let containerHoverPos: DropPosition | undefined
     let lastHoverTargetId: string | undefined
+    let evalToken = 0
+    let evaluating = false
     const refresh = () => ctx.events.emit({ name: 'visibility', keys: ctx.tree.expandedKeys() })
     const setGhostByEl = (el: HTMLElement, pos: DropPosition) => {
       ghostTop = el.offsetTop
@@ -193,11 +195,17 @@ export const dnd: SpliceTreePlugin = {
      * @param el 目标节点元素
      * @param e 拖拽/鼠标事件
      */
-    const onDragOver = (id: string, el: HTMLElement, e: DragEvent | MouseEvent) => {
+    const onDragOver = async (id: string, el: HTMLElement, e: DragEvent | MouseEvent) => {
       // 如果没有拖拽源，直接返回
       if (!draggingId) {
         return
       }
+      // 临时隐藏 ghost，直到当前目标判定通过，避免异步判定期间的闪烁
+      evalToken++
+      const myToken = evalToken
+      evaluating = true
+      ghostPos = undefined
+      ctx.events.emit({ name: 'visibility', keys: ctx.tree.expandedKeys() })
 
       const draggedIds = getDraggedNodeIds(draggingId)
       const targetNode = ctx.tree.getNode(id)
@@ -205,6 +213,7 @@ export const dnd: SpliceTreePlugin = {
       // 1. 目标节点不能是拖拽节点之一
       if (draggedIds.includes(id)) {
         hoverPositions.delete(id)
+        ghostPos = undefined
         ctx.events.emit({ name: 'visibility', keys: ctx.tree.expandedKeys() })
         return
       }
@@ -214,6 +223,7 @@ export const dnd: SpliceTreePlugin = {
       while (ancestor) {
         if (draggedIds.includes(ancestor.id)) {
           hoverPositions.delete(id)
+          ghostPos = undefined
           ctx.events.emit({ name: 'visibility', keys: ctx.tree.expandedKeys() })
           return
         }
@@ -225,7 +235,9 @@ export const dnd: SpliceTreePlugin = {
 
       if (!targetNode || pos === undefined) {
         hoverPositions.delete(id)
+        ghostPos = undefined
         ctx.events.emit({ name: 'visibility', keys: ctx.tree.expandedKeys() })
+        evaluating = false
         return
       }
 
@@ -243,27 +255,93 @@ export const dnd: SpliceTreePlugin = {
           return
         }
 
-        const allNestable = draggedIds.every((dId) => {
+        let allNestable = true
+        for (const dId of draggedIds) {
           const ov = behaviors.get(dId)
-          return ov?.nestable !== false
-        })
+          const rule = ov?.nestable
+          if (rule === false) {
+            allNestable = false
+            break
+          }
+          if (typeof rule === 'function') {
+            try {
+              const ret = rule(targetNode)
+              const ok = ret instanceof Promise ? await ret : ret
+              if (!ok) {
+                allNestable = false
+                break
+              }
+            } catch {
+              allNestable = false
+              break
+            }
+          }
+        }
         if (!allNestable) {
           hoverPositions.delete(id)
+          ghostPos = undefined
           ctx.events.emit({ name: 'visibility', keys: ctx.tree.expandedKeys() })
+          evaluating = false
           return
         }
       } else {
-        const allSortable = draggedIds.every((dId) => {
+        // BEFORE/AFTER：检查 sortable 与 draggable 的目标相关规则
+        let allSortable = true
+        for (const dId of draggedIds) {
           const ov = behaviors.get(dId)
-          return ov?.sortable !== false
-        })
+          const sRule = ov?.sortable
+          if (typeof sRule === 'boolean' && sRule === false) {
+            allSortable = false
+            break
+          }
+          if (typeof sRule === 'function') {
+            try {
+              const ret = sRule(targetNode!)
+              const ok = ret instanceof Promise ? await ret : ret
+              if (!ok) {
+                allSortable = false
+                break
+              }
+            } catch {
+              allSortable = false
+              break
+            }
+          }
+          const dRuleRaw = ov?.draggable
+          if (typeof dRuleRaw !== 'function') {
+            const dBool = dRuleRaw as boolean | undefined
+            if (dBool === false) {
+              allSortable = false
+              break
+            }
+          } else {
+            try {
+              const ret = dRuleRaw(targetNode!)
+              const ok = ret instanceof Promise ? await ret : ret
+              if (!ok) {
+                allSortable = false
+                break
+              }
+            } catch {
+              allSortable = false
+              break
+            }
+          }
+        }
         if (!allSortable) {
           hoverPositions.delete(id)
+          ghostPos = undefined
           ctx.events.emit({ name: 'visibility', keys: ctx.tree.expandedKeys() })
+          evaluating = false
           return
         }
       }
 
+      // 若期间目标已变化或被新的悬停替代，则忽略当前结果
+      if (myToken !== evalToken || !draggingId) {
+        evaluating = false
+        return
+      }
       hoverPositions.set(id, pos)
       setGhostByEl(el, pos)
       lastHoverTargetId = id
@@ -280,6 +358,7 @@ export const dnd: SpliceTreePlugin = {
         ghostMarginLeft = 0
         ghostMarginRight = 0
       }
+      evaluating = false
       refresh()
     }
 
@@ -287,32 +366,16 @@ export const dnd: SpliceTreePlugin = {
      * 离开目标：清理该目标的悬停位置并刷新视图
      * @param id 目标节点 id
      */
-    const onDragLeave = (id: string, e?: DragEvent) => {
+    const onDragLeave = (id: string, _e?: DragEvent) => {
       if (!draggingId) {
         return
       }
-      const el = (e?.currentTarget ?? document.querySelector(`[data-id="${id}"]`)) as HTMLElement | null
-      if (!el) {
-        // 无法定位元素时，保留最后一次悬停位置，避免外部释放丢失落点
-        ctx.events.emit({ name: 'visibility', keys: ctx.tree.expandedKeys() })
-        return
+      // 离开目标时直接清理该目标的悬停与 ghost，避免跨节点移动时的占位闪烁
+      hoverPositions.delete(id)
+      if (lastHoverTargetId === id) {
+        lastHoverTargetId = undefined as any
       }
-      const rect = el.getBoundingClientRect()
-      const cy = e?.clientY
-      if (typeof cy === 'number') {
-        if (cy < rect.top) {
-          // 上外部：归并为 BEFORE
-          hoverPositions.set(id, DropPosition.BEFORE)
-          setGhostByEl(el, DropPosition.BEFORE)
-        } else if (cy > rect.bottom) {
-          // 下外部：归并为 AFTER
-          hoverPositions.set(id, DropPosition.AFTER)
-          setGhostByEl(el, DropPosition.AFTER)
-        } else {
-          // 水平离开或无法判断：保留原有位置，不删除
-        }
-      }
-      lastHoverTargetId = id
+      ghostPos = undefined
       refresh()
     }
 
@@ -324,7 +387,7 @@ export const dnd: SpliceTreePlugin = {
      * @param targetId 目标节点 id
      * @param position 落点位置
      */
-    const drop = (srcId: string, targetId: string, position: DropPosition, e?: DragEvent | MouseEvent) => {
+    const drop = async (srcId: string, targetId: string, position: DropPosition, e?: DragEvent | MouseEvent) => {
       const src = ctx.tree.getNode(srcId)
       const target = ctx.tree.getNode(targetId)
       if (!src || !target) {
@@ -337,11 +400,62 @@ export const dnd: SpliceTreePlugin = {
       if (ov?.draggable === false) {
         return
       }
-      if (position === DropPosition.INSIDE && ov?.nestable === false) {
+      if (ov?.sortable === false) {
         return
       }
-      if (position !== DropPosition.INSIDE && ov?.sortable === false) {
-        return
+      if (position === DropPosition.INSIDE) {
+        const rule = ov?.nestable
+        if (rule === false) {
+          return
+        }
+        if (typeof rule === 'function') {
+          try {
+            const ret = rule(target)
+            const ok = ret instanceof Promise ? await ret : ret
+            if (!ok) {
+              return
+            }
+          } catch {
+            return
+          }
+        }
+      }
+      // BEFORE/AFTER：再次检查 sortable 与 draggable 的目标相关规则，防止误投放
+      if (position !== DropPosition.INSIDE) {
+        const sRule = ov?.sortable
+        if (typeof sRule !== 'function') {
+          const sBool = sRule as boolean | undefined
+          if (sBool === false) {
+            return
+          }
+        } else {
+          try {
+            const ret = sRule(target)
+            const ok = ret instanceof Promise ? await ret : ret
+            if (!ok) {
+              return
+            }
+          } catch {
+            return
+          }
+        }
+        const dRuleRaw = ov?.draggable
+        if (typeof dRuleRaw !== 'function') {
+          const dBool = dRuleRaw as boolean | undefined
+          if (dBool === false) {
+            return
+          }
+        } else {
+          try {
+            const ret = dRuleRaw(target)
+            const ok = ret instanceof Promise ? await ret : ret
+            if (!ok) {
+              return
+            }
+          } catch {
+            return
+          }
+        }
       }
       // 基础非法：不能拖到自身或其父
       if (srcId === targetId) {
@@ -554,6 +668,18 @@ export const dnd: SpliceTreePlugin = {
             return
           }
           e.preventDefault()
+          // 顶级容器处悬停：若有任何被拖节点声明了布尔 false 的 sortable/draggable，则不显示 ghost
+          const draggedIds = getDraggedNodeIds(draggingId)
+          for (const did of draggedIds) {
+            const ov = behaviors.get(did)
+            if (ov?.sortable === false || ov?.draggable === false) {
+              containerHoverParentId = undefined
+              containerHoverPos = undefined
+              ghostPos = undefined
+              ctx.events.emit({ name: 'visibility', keys: ctx.tree.expandedKeys() })
+              return
+            }
+          }
           const el = e.currentTarget as HTMLElement
           const rect = el.getBoundingClientRect()
           const y = ('clientY' in e ? e.clientY : 0) - rect.top
@@ -585,10 +711,24 @@ export const dnd: SpliceTreePlugin = {
             ghostPos = undefined
             return
           }
+          // 顶级释放：布尔 false 的 sortable/draggable 禁止投放
           const draggedIds = getDraggedNodeIds(draggingId)
+          for (const did of draggedIds) {
+            const ov = behaviors.get(did)
+            if (ov?.sortable === false || ov?.draggable === false) {
+              hoverPositions.clear()
+              draggingId = undefined
+              containerHoverParentId = undefined
+              containerHoverPos = undefined
+              ghostPos = undefined
+              ctx.events.emit({ name: 'visibility', keys: ctx.tree.expandedKeys() })
+              return
+            }
+          }
+          const draggedIds2 = getDraggedNodeIds(draggingId)
           const parentId2 = containerHoverParentId
           const rawSiblings = parentId2 ? ctx.tree.getNode(parentId2)!.getChildren() : ctx.tree.items().filter(n => !n.getParent())
-          const processIds = containerHoverPos === DropPosition.AFTER ? [...draggedIds].reverse() : draggedIds
+          const processIds = containerHoverPos === DropPosition.AFTER ? [...draggedIds2].reverse() : draggedIds2
           for (const id of processIds) {
             const siblings = rawSiblings.filter(n => n.id !== id)
             const firstId = siblings[0]?.id
@@ -621,7 +761,41 @@ export const dnd: SpliceTreePlugin = {
     }
 
     const ghostStyle = (opts?: { padding?: boolean, margin?: boolean }) => {
-      if (!draggingId || ghostPos === undefined) {
+      // 当被拖拽节点在当前上下文被禁止（sortable/draggable/nestable 为 false）时，不显示 ghost
+      if (evaluating || !draggingId || ghostPos === undefined) {
+        return { style: { display: 'none' } }
+      }
+      try {
+        const draggedIds = getDraggedNodeIds(draggingId)
+        const targetId = lastHoverTargetId
+        const targetNode = targetId ? ctx.tree.getNode(targetId) : undefined
+        // Node 目标场景：根据落点类型进行规则校验（仅快速检查布尔 false；函数规则已在 onDragOver 中处理为不设置 ghostPos）
+        if (targetNode) {
+          if (ghostPos === DropPosition.INSIDE) {
+            for (const did of draggedIds) {
+              const ov = behaviors.get(did)
+              if (ov?.nestable === false) {
+                return { style: { display: 'none' } }
+              }
+            }
+          } else {
+            for (const did of draggedIds) {
+              const ov = behaviors.get(did)
+              if (ov?.sortable === false || ov?.draggable === false) {
+                return { style: { display: 'none' } }
+              }
+            }
+          }
+        } else {
+          // 容器场景：无目标节点，只对布尔 false 做拦截（函数规则需节点上下文）
+          for (const did of draggedIds) {
+            const ov = behaviors.get(did)
+            if (ov?.sortable === false || ov?.draggable === false) {
+              return { style: { display: 'none' } }
+            }
+          }
+        }
+      } catch {
         return { style: { display: 'none' } }
       }
       const usePadding = opts?.padding ?? true
