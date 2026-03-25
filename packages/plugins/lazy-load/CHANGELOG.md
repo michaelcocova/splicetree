@@ -1,5 +1,15 @@
 # @splicetree/plugin-lazy-load
 
+## 3.1.1
+
+### Patch Changes
+
+- Core/Adapter/Lazy-Load/DnD：稳定性修复与小幅改进
+  - DnD：为 `draggable/sortable/nestable` 增加函数/异步判定；在悬停与释放阶段严格校验并在不允许时隐藏 ghost；增加去抖与离开清理以消除偶发 ghost 闪烁
+  - Adapter-Vue：抽取数据同步工具；字段变更走 `updateOriginal` 合并，结构变更再 `syncData`
+  - Core：节点扩展应用于追加节点；补充若干示例与文档更新
+  - Lazy-Load：覆盖 `syncData`，在重建后恢复已加载子树与覆盖
+
 ## 3.1.0
 
 ### Minor Changes
